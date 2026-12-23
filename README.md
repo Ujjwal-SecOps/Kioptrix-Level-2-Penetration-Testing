@@ -6,9 +6,9 @@
 
 This project documents my hands-on assessment of **Kioptrix Level 2**, an intentionally vulnerable Linux virtual machine. I practiced a structured penetration testing workflow: finding the target, enumerating services, testing the web application, obtaining an initial shell, identifying the operating system, researching a local privilege escalation vulnerability, and validating root access.
 
-**Result:** I obtained an initial shell as the `apache` user and later verified root access (`uid=0`) on the target. This is a learning-lab write-up, not an assessment of a production system.
+**Result:** I obtained an initial shell as the `apache` user and later verified root access (`uid=0`) on the target. This report documents a learning lab, not a production system.
 
-> **Scope and ethics:** All activities were carried out in a controlled VMware lab against an intentionally vulnerable training machine. Do not reproduce these tests on systems without explicit authorization.
+> **Scope and ethics:** All activities were carried out in a controlled VMware lab against an intentionally vulnerable training machine. Do not reproduce these tests on systems without authorization.
 
 ## Lab Environment
 
@@ -27,79 +27,77 @@ This project documents my hands-on assessment of **Kioptrix Level 2**, an intent
 
 ## Tools Practiced
 
-- `arp-scan` for host discovery
-- Nmap for service discovery and version enumeration
+- ARP Scan for host discovery
+- Nmap for port and service enumeration
 - Web browser for web application testing
-- Netcat for observing the reverse shell connection
+- Netcat for reverse shell connection verification
 - Linux commands for system enumeration
 - SearchSploit for vulnerability research
-- `wget`, Python HTTP server, and GCC during the lab workflow
+- Wget, Python HTTP server, and GCC in the isolated lab
 
 ## Assessment Walkthrough
 
 ### 1. Host Discovery
 
-**What I did:** Used `arp-scan -l` from Kali to identify hosts in the lab network.
+**What I did:** Used `arp-scan -l` to discover hosts on the virtual lab network.
 
-**What I found:** The target was identified at `192.168.239.133` and subsequently examined with Nmap and the browser.
+**What I found:** Identified the target IP `192.168.239.133` and subsequently confirmed its services.
 
-**What I learned:** Confirming the correct target is the first step before testing services.
+**What I learned:** Accurate host identification establishes the scope for subsequent testing.
 
-![Host discovery](screenshots/01_Host_Discovery.png)
+![Host discovery](kioptrixlevel2_penetration_testing/01_Host_Discovery.png)
 
 ### 2. Network and Service Enumeration
 
-**What I did:** Ran an Nmap service-version scan of observed open ports.
+**What I did:** Used Nmap to scan and identify services on the target.
 
 **What I found:** Seven open TCP ports:
 
 | Port | Service / observation |
 | --- | --- |
-| 22 | SSH, OpenSSH 3.9p1 |
+| 22 | OpenSSH 3.9p1 |
 | 80 | HTTP, Apache 2.0.52 |
 | 111 | RPC / rpcbind |
 | 443 | HTTPS, Apache 2.0.52 |
 | 631 | IPP / CUPS 1.1 |
 | 632 | RPC status |
-| 3306 | MySQL (reported `unauthorized` by Nmap) |
+| 3306 | MySQL (`unauthorized` reported by Nmap) |
 
-**What I learned:** Service information helps prioritize the next checks. Port 80 exposed a web application login page.
+**What I learned:** Service versions help prioritize assessment targets. Port 80 exposed a web login page.
 
-![Nmap service enumeration](screenshots/02_Nmap_Service_Enumeration.png)
+![Nmap service enumeration](kioptrixlevel2_penetration_testing/02_Nmap_Service_Enumeration.png)
 
 ### 3. SQL Injection and Authentication Testing
 
-**What I did:** Tested the login form's handling of crafted input within the vulnerable lab application.
+**What I did:** Assessed the login form's handling of crafted input.
 
-**What I found:** The test was followed by access to the **Basic Administrative Web Console**, demonstrating an authentication bypass in this lab session.
+**What I found:** The test led to access to the **Basic Administrative Web Console**, indicating an authentication bypass in the lab.
 
-**What I learned:** Unsafely constructed database queries can undermine application authentication. Parameterized queries are an important defense.
+**What I learned:** Database queries should be parameterized rather than assembled directly from user input.
 
-![SQL injection test](screenshots/03_SQL_Injection_Testing.png)
+![SQL injection test](kioptrixlevel2_penetration_testing/03_SQL_Injection_Testing.png)
 
-![Administrative console after bypass](screenshots/04_SQL_Injection_Success.png)
+![Administrative console after bypass](kioptrixlevel2_penetration_testing/04_SQL_Injection_Success.png)
 
-### 4. Ping Functionality and Initial Shell
+### 4. Command Injection and Initial Access
 
-**What I did:** Checked the administrative console's ping feature, then assessed unsafe command handling. I configured a Netcat listener and tested a reverse shell in the isolated lab.
+**What I did:** Tested the administrative console's ping functionality and unsafe command handling. I prepared a reverse shell and a Netcat listener in the isolated lab.
 
-**What I found:** A normal ping request returned three replies. Later, a connection from the target reached the Kali listener, and `whoami` in the new shell returned `apache`.
+**What I found:** A connection from the target reached my Kali listener, and `whoami` returned `apache`.
 
-**What I learned:** A feature that passes unsanitized user input to the operating system can create command execution risk. A remote shell should be verified by checking its actual identity, not just the connection message.
+**What I learned:** Unsafe operating-system command execution can lead to unauthorized access. Confirming the actual shell identity is important.
 
-![Ping functionality](screenshots/05_Ping_Functionality_Test.png)
+![Reverse shell configuration](kioptrixlevel2_penetration_testing/05_Reverse_Shell_Setup.png)
 
-![Reverse shell configuration](screenshots/06_Reverse_Shell_Setup.png)
+![Netcat listener preparation](kioptrixlevel2_penetration_testing/06_Netcat_Listener.png)
 
-![Netcat listener preparation](screenshots/07_Netcat_Listener.png)
+![Command injection attempt](kioptrixlevel2_penetration_testing/07_Command_Injection_Attempt.png)
 
-![Command injection test](screenshots/08_Command_Injection_Attempt.png)
-
-![Initial shell as Apache](screenshots/09_Initial_Shell_Access.png)
+![Initial shell as Apache](kioptrixlevel2_penetration_testing/08_Initial_Shell_Access.png)
 
 ### 5. System Enumeration
 
-**What I did:** Inspected the target's OS release, kernel version, and current user from the initial shell.
+**What I did:** Reviewed the OS release, kernel, architecture, and initial user from the shell.
 
 **What I found:**
 
@@ -110,27 +108,37 @@ Architecture: i686
 Initial user: apache
 ```
 
-**What I learned:** Local privilege escalation research depends on the exact kernel build, architecture, and affected configuration, not just the OS name.
+**What I learned:** Understanding the exact target environment helps avoid assumptions during vulnerability research.
 
-![System enumeration](screenshots/10_System_Enumeration.png)
+![System enumeration](kioptrixlevel2_penetration_testing/09_System_Enumeration.png)
 
 ### 6. Vulnerability Research
 
-**What I did:** Used SearchSploit to review possible CentOS/Linux local privilege escalation issues and examined the `9545.c` entry.
+**What I did:** Used SearchSploit to review CentOS/Linux local privilege escalation candidates. I retrieved the C source for the entry identified as `9545.c`.
 
-**What I found:** The SearchSploit listing associated this source with **CVE-2009-2692**, a Linux kernel `sock_sendpage()` vulnerability. The listing title mentions PPC; the machine was `i686`, so compatibility could not be assumed solely from the search result.
+**What I found:** The entry referenced **CVE-2009-2692**, associated with `sock_sendpage()` in older Linux kernels. The listing title mentions PPC while this target uses `i686`, so compatibility should not be assumed from search results alone.
 
-**What I learned:** A matching search result is a research lead, not proof of vulnerability. Architecture, patch state, and tested conditions matter.
+**What I learned:** A vulnerability search result is a starting point for investigation, not by itself proof of successful exploitation.
 
-![SearchSploit research](screenshots/11_SearchSploit_Exploit_Research.png)
+![SearchSploit research](kioptrixlevel2_penetration_testing/10_SearchSploit_Exploit_Research.png)
 
-![Retrieving exploit source for lab analysis](screenshots/12_SearchSploit_Exploit_Retrieval.png)
+![Exploit source retrieval](kioptrixlevel2_penetration_testing/11_SearchSploit_Exploit_Retrieval.png)
 
-### 7. File Transfer, Privilege Escalation, and Verification
+### 7. File Transfer and Privilege Escalation
 
-**What I did:** Transferred the source to the target lab environment and compiled it there. An initial download attempt encountered a permissions error; repeating the transfer from a writable working directory succeeded. I then tested the compiled program within the isolated VM.
+**What I did:** Hosted the source from Kali and transferred it to the target. The first transfer failed with a permission error. Downloading from a writable working directory worked, and the source was compiled and tested in the lab.
 
-**What I found:** The shell identity changed from `apache` to `root`. I verified the result with `whoami`, `id`, `hostname`, and `uname -r`.
+**What I found:** After the local test, the shell reported `root` and `uid=0(root)`.
+
+**What I learned:** Document troubleshooting and verify privilege changes using independent identity commands.
+
+![HTTP file hosting](kioptrixlevel2_penetration_testing/12_HTTP_Server_Setup.png)
+
+![File transfer and troubleshooting](kioptrixlevel2_penetration_testing/13_Exploit_File_Transfer.png)
+
+### 8. Root Access Verification
+
+**What I did:** Verified the resulting identity and environment from the target shell.
 
 ```text
 whoami
@@ -146,54 +154,32 @@ uname -r
 2.6.9-55.EL
 ```
 
-**What I learned:** Record both successful and failed steps. Crucially, privilege escalation should be supported by observed identity output rather than only an exploit's own message.
+**What I found:** Root privileges were verified on the Kioptrix Level 2 virtual machine.
 
-![File transfer and troubleshooting](screenshots/13_Exploit_File_Transfer.png)
-
-![Root access verification](screenshots/14_Root_Access_Verification.png)
+![Root access verified](kioptrixlevel2_penetration_testing/14_Root_Access_Verification.png)
 
 ## Summary of Findings
 
 | Finding | Observed impact | Suggested mitigation |
 | --- | --- | --- |
-| SQL injection in login workflow | Authentication bypass in lab | Parameterized queries, secure error handling, and server-side validation |
-| OS command injection in ping functionality | Command execution and shell access in lab | Avoid shell invocation for user input; strict allowlisting and safer APIs |
-| Local Linux kernel privilege escalation (CVE-2009-2692 research) | Root privileges obtained in lab | Apply vendor security updates; limit unnecessary local access and privileges |
+| SQL injection in login workflow | Authentication bypass | Parameterized queries and secure validation |
+| OS command injection in ping functionality | Command execution and initial shell | Avoid shell invocation using untrusted input and use safer APIs |
+| Legacy kernel local privilege escalation | Root access in the lab | Apply vendor security updates and limit local privileges |
 
-These findings describe this particular intentionally vulnerable VM; they are not claims about any modern installation.
+These findings describe this intentionally vulnerable lab image, not current production systems.
 
 ## Key Lessons
 
-1. **Enumerate first.** Host and service discovery established where to focus.
-2. **Verify each outcome.** A login page, a successful connection, and a root shell each need their own evidence.
-3. **Research carefully.** OS version and architecture are useful starting points but do not alone establish exploit compatibility.
-4. **Document troubleshooting.** The file-permission issue during transfer was part of the learning process.
-5. **Explain defensive lessons.** The goal is to understand why weaknesses occur and how they can be reduced.
+1. **Enumerate first:** Discover the correct host and exposed services.
+2. **Verify findings:** Capture evidence for authentication, initial access, and root access separately.
+3. **Research compatibility:** Inspect actual OS and kernel details, not only generic exploit titles.
+4. **Document setbacks:** Permission issues during transfer were useful troubleshooting practice.
+5. **Think defensively:** Explain how to reduce the underlying security risks.
 
-## Screenshots
+## Repository Files
 
-The screenshots referenced above should be placed under `screenshots/` in the repository, using the filenames in the image links. I selected **14 distinct evidence images** for the report and omitted a redundant HTTP-server setup image to keep the walkthrough focused.
-
-```text
-Kioptrix-Level-2-Penetration-Testing/
-├── README.md
-└── screenshots/
-    ├── 01_Host_Discovery.png
-    ├── 02_Nmap_Service_Enumeration.png
-    ├── 03_SQL_Injection_Testing.png
-    ├── 04_SQL_Injection_Success.png
-    ├── 05_Ping_Functionality_Test.png
-    ├── 06_Reverse_Shell_Setup.png
-    ├── 07_Netcat_Listener.png
-    ├── 08_Command_Injection_Attempt.png
-    ├── 09_Initial_Shell_Access.png
-    ├── 10_System_Enumeration.png
-    ├── 11_SearchSploit_Exploit_Research.png
-    ├── 12_SearchSploit_Exploit_Retrieval.png
-    ├── 13_Exploit_File_Transfer.png
-    └── 14_Root_Access_Verification.png
-```
+All 14 images are located in `kioptrixlevel2_penetration_testing/` and linked above with matching names.
 
 ## Disclaimer
 
-This report is intended for education and portfolio documentation. Testing was performed only against an intentionally vulnerable Kioptrix Level 2 machine inside a controlled virtual lab. No unauthorized third-party systems were assessed.
+This report is intended for educational and portfolio purposes. All tests were carried out against an intentionally vulnerable machine in a controlled lab. No unauthorized third-party systems were assessed.
